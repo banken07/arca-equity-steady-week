@@ -1,6 +1,6 @@
 # Arca Equity Steady Week
 
-[![make.fun](https://img.shields.io/badge/make.fun-predicted--stocks--week--01-blue)](https://make.fun/bounty/predicted-stocks-week-01)
+[![make.fun](https://make.fun/badge/predicted-stocks-week-01.svg)](https://make.fun/bounty/predicted-stocks-week-01)
 
 Low-churn US equities relative-strength bot for the make.fun
 [predicted-stocks-week-01](https://make.fun/bounty/predicted-stocks-week-01)
