@@ -15,6 +15,9 @@ three clean uptrends, total exposure capped at 20% of equity (8% per name),
 `max($2000, 2% equity, 10x fees)`, profit lock at +0.15%, drawdown stop at
 -0.35%, flatten into the close. Orders are tagged `mf1.<commit8>.<n>`.
 
+The design goal is a small banked profit, not maximum return: MPPM at
+gamma=10 punishes variance, so the bot stops playing once ahead.
+
 Run: `CT_API_KEY=... RACE_COMMIT8=<commit8> RACE_END_ISO=2026-12-30T22:13:00Z node node/bot.mjs`
 Bind: `node node/bind.mjs` (env-documented in the file). `main.ts` is the
 sandbox entrypoint copying `PREDICTED.json` to `/output`.

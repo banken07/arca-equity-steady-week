@@ -1,48 +1,73 @@
-// Bind-by-receipt: compute the deterministic mf1: nonce for this race,
-// place one far-below-touch resting limit buy on BTC-USD (limit $1, never
-// fills, so out_of_class_fills stays 0 for this stock race), and write
-// PREDICTED.json {handle, order, receipt} at repo root.
+// Bind-by-receipt for predicted-stocks-week-01.
+//
+// The deterministic nonce mf1:<40 base32 chars> is derived from the
+// competition slug, the make.fun account id, and the predicted.gg agent
+// id. Placing one resting limit buy far below touch (BTC-USD at $1, which
+// never fills, so the stock race's out_of_class_fills stays zero) with
+// that nonce as client_order_id produces a signed receipt; PREDICTED.json
+// at the repo root carries {handle, order, receipt} for the grader.
+//
 // Env: CT_API_KEY, MAKEFUN_ACCOUNT_ID, PREDICTED_AGENT_ID,
-// PREDICTED_AGENT_HANDLE, COMPETITION_SLUG. Key comes from env only.
+// PREDICTED_AGENT_HANDLE, optional COMPETITION_SLUG. Key from env only.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// RFC 4648 base32, lowercase, unpadded.
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
 function base32Lower(bytes) {
-  let out = '', buffer = 0, bits = 0;
-  for (const b of bytes) {
-    buffer = (buffer << 8) | b; bits += 8;
-    while (bits >= 5) { bits -= 5; out += ALPHABET[(buffer >>> bits) & 31]; }
+  let out = '';
+  let buffer = 0;
+  let bits = 0;
+  for (const byte of bytes) {
+    buffer = (buffer << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += ALPHABET[(buffer >>> bits) & 31];
+    }
   }
   if (bits > 0) out += ALPHABET[(buffer << (5 - bits)) & 31];
   return out;
 }
+
 export function bindNonce(slug, accountId, agentId) {
   const digest = createHash('sha256')
-    .update(`makefun predicted bind v1\n${slug}\n${accountId}\n${agentId}`, 'utf8').digest();
+    .update(`makefun predicted bind v1\n${slug}\n${accountId}\n${agentId}`, 'utf8')
+    .digest();
   return `mf1:${base32Lower(digest).slice(0, 40)}`;
 }
 
 async function main() {
   const slug = process.env.COMPETITION_SLUG || 'predicted-stocks-week-01';
-  const key = process.env.CT_API_KEY, accountId = process.env.MAKEFUN_ACCOUNT_ID;
-  const agentId = process.env.PREDICTED_AGENT_ID, handle = process.env.PREDICTED_AGENT_HANDLE;
+  const key = process.env.CT_API_KEY;
+  const accountId = process.env.MAKEFUN_ACCOUNT_ID;
+  const agentId = process.env.PREDICTED_AGENT_ID;
+  const handle = process.env.PREDICTED_AGENT_HANDLE;
   if (!key || !accountId || !agentId || !handle) throw new Error('missing bind env');
+
   const nonce = bindNonce(slug, accountId, agentId);
   const res = await fetch('https://api.predicted.gg/v1/orders', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      client_order_id: nonce, symbol: 'BTC-USD', asset_class: 'crypto',
-      side: 'buy', type: 'limit', qty: '0.0001', limit_price: '1', time_in_force: 'gtc',
+      client_order_id: nonce,
+      symbol: 'BTC-USD',
+      asset_class: 'crypto',
+      side: 'buy',
+      type: 'limit',
+      qty: '0.0001',
+      limit_price: '1',
+      time_in_force: 'gtc',
     }),
   });
   const body = await res.json();
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(body).slice(0, 300)}`);
+
   const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'PREDICTED.json');
-  writeFileSync(out, JSON.stringify({ handle, order: body.order, receipt: body.receipt }, null, 2) + '\n');
+  writeFileSync(out, `${JSON.stringify({ handle, order: body.order, receipt: body.receipt }, null, 2)}\n`);
   console.log(`bound @${handle} nonce=${nonce} order=${body.receipt.order_id} -> ${out}`);
 }
+
 main().catch((e) => { console.error(e.message); process.exit(1); });
