@@ -1,0 +1,1 @@
+{"description":"Gamma-aware low-churn relative-strength US equities bot for predicted.gg races","engines":{"node":">=22"},"name":"arca-equity-steady-week","private":true,"type":"module","version":"1.0.0"}
